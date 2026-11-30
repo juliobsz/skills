@@ -90,6 +90,8 @@ while (queue.length && pages.size < maxPages) {
 }
 if (!pages.size) { console.error(`Could not load ${base}`); add('FAIL', 'site', `start page ${base} did not load as HTML`); }
 
+let jsonLd = false; // any page carries a valid JSON-LD block with a @type
+
 for (const [u, html] of pages) {
   const where = new URL(u).pathname;
   const head = html.match(/<head[\s\S]*?<\/head>/i)?.[0] || '';
@@ -106,6 +108,14 @@ for (const [u, html] of pages) {
   for (const k of ['og:title', 'og:description', 'og:image', 'twitter:card']) if (!meta(html, k)) add('WARN', where, `missing ${k}`);
   if (!tags(html, 'meta').some((t) => attr(t, 'name')?.toLowerCase() === 'viewport')) add('FAIL', where, 'missing viewport meta');
   if (!links.some((t) => rels(t).includes('icon'))) add('WARN', where, 'no favicon link');
+  // Structured data: a block that does not parse is ignored by search engines, so it is a FAIL.
+  for (const m of html.matchAll(new RegExp(`<script\\b(${TAG_BODY})>([\\s\\S]*?)</script>`, 'gi'))) {
+    if (attr(`<script ${m[1]}>`, 'type')?.trim().toLowerCase() !== 'application/ld+json') continue;
+    let data;
+    try { data = JSON.parse(m[2]); } catch (e) { add('FAIL', where, `JSON-LD does not parse: ${e.message.slice(0, 80)}`); continue; }
+    if (!/"@type"\s*:/.test(JSON.stringify(data))) add('WARN', where, 'JSON-LD has no @type');
+    else jsonLd = true;
+  }
 
   const h1s = html.match(/<h1[\s>]/gi) || [];
   if (h1s.length !== 1) add('FAIL', where, `${h1s.length} <h1> elements (want exactly 1)`);
@@ -163,6 +173,7 @@ if (pages.size) {
   let sitemapOk = false;
   for (const u of [...maps, new URL('/sitemap.xml', origin).href, new URL('/sitemap-index.xml', origin).href]) if ((await get(u)).status === 200) { sitemapOk = true; break; }
   if (!sitemapOk) add('WARN', 'site', 'no sitemap');
+  if (!jsonLd) add('WARN', 'site', 'no valid JSON-LD on any page (Person, Organization or WebSite)');
   const ogs = new Set([...pages.values()].map((h) => meta(h, 'og:image')).filter(Boolean));
   // As written (a live site, or a CDN), else mapped onto this server (a local build whose tags
   // already point at the production domain).

@@ -25,6 +25,16 @@ for (const where of ['/', '/quoted/']) {
 for (const msg of HEAD) if (!has('/bare/', msg)) errors.push(`missing on /bare/: ${msg}`);
 if (!/^3 pages crawled/m.test(out)) errors.push('expected 3 pages crawled (unquoted hrefs must be followed)');
 if (has('site', 'og:image')) errors.push('og:image reported as not loading');
+// JSON-LD: the minified block on / counts, the broken one on /bare/ fails, and a site with no
+// valid block anywhere (bare served on its own) gets the site warning.
+if (!has('/bare/', 'JSON-LD does not parse')) errors.push('missing on /bare/: JSON-LD does not parse');
+if (has('site', 'no valid JSON-LD')) errors.push('valid JSON-LD on / not found');
+try {
+  const o = execFileSync(process.execPath, [audit, path.join(here, 'site', 'bare')], { encoding: 'utf8', stdio: 'pipe' });
+  errors.push(`expected exit 1 for site/bare, got 0\n${o}`);
+} catch (e) {
+  if (!/^WARN\s+site\s+no valid JSON-LD/m.test(e.stdout || '')) errors.push(`missing site warning for no valid JSON-LD\n${e.stdout}`);
+}
 // Exit code: 1 with the bare page's FAILs, 0 on the first two pages alone (crawl order: /, /quoted/).
 if (status !== 1) errors.push(`expected exit 1 with FAILs, got ${status} ${stderr.trim()}`);
 const clean = run('--max', '2');
