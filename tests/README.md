@@ -15,6 +15,9 @@ copied out of two small apps that build and run:
 - `audit/`: a tiny static site and `check.mjs`, which runs `jury/scripts/audit.mjs` on it. The
   pages carry the same metadata minified (unquoted attributes), quoted, and missing, so the audit
   must pass the first two and still flag the third: `node tests/audit/check.mjs`.
+- `serve/check.mjs`: checks `jury/scripts/serve.mjs` answers byte ranges (206, 416, HEAD) so
+  video can seek, and still starts when the jury folder is reached through a symlink:
+  `node tests/serve/check.mjs`.
 
 To change engine or stack code, edit the fixture, check it still builds, then regenerate:
 
