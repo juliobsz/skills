@@ -34,6 +34,9 @@ jobs:
       - name: Audit reads minified HTML
         run: node tests/audit/check.mjs
 
+      - name: Static server handles ranges and symlinks
+        run: node tests/serve/check.mjs
+
       - name: Validate SKILL.md frontmatter
         shell: bash
         run: |

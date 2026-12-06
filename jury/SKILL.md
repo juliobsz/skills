@@ -34,7 +34,8 @@ the score is in, then compare (step 5).
   server: unminified JS and dev overlays wreck WPO and add console noise.
   - Next.js: `npm run build`, then `npx next start -p 4400` in the background.
   - Static output (Astro, Vite, Next `output: 'export'`):
-    `node $SKILL/scripts/serve.mjs <dist|out> --port 4400` in the background.
+    `node $SKILL/scripts/serve.mjs <dist|out> --port 4400` in the background. It answers byte
+    ranges, so video seeks and scroll-scrubbed video plays as it would on a real host.
   - Anything else: its own production build and start commands.
 - **A dev URL only** (localhost with hot reload): build production instead if the project is
   here. If it isn't, score it and say the WPO numbers are pessimistic.

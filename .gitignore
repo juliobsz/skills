@@ -10,13 +10,14 @@
 !/README.md
 !/LICENSE
 
-# Tests: only the generator, the two fixture apps the references are built from, and the audit fixture.
+# Tests: only the generator, the two fixture apps the references are built from, and the audit and serve checks.
 # Sites built with the skill (mara, julio, kestrel, ...) stay local.
 !/tests/
 /tests/*
 !/tests/README.md
 !/tests/smoke.mjs
 !/tests/audit/
+!/tests/serve/
 !/tests/_gen/
 !/tests/nexttest/
 !/tests/astrotest/
