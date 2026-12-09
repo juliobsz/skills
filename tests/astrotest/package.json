@@ -20,5 +20,8 @@
     "@astrojs/check": "^0.9.10",
     "playwright": "^1.64.0",
     "typescript": "^6.0.3"
+  },
+  "overrides": {
+    "@astrojs/astro2tsx": "0.1.5"
   }
 }
