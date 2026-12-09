@@ -11,6 +11,8 @@ built and run under Astro {{major:astrotest/astro}}.
 ```bash
 npm create astro@latest <dir> -- --template minimal --add sitemap --install --no-git --skip-houston --yes
 cd <dir> && npm i gsap lenis ogl && npm i -D playwright axe-core @astrojs/check typescript
+# @astrojs/astro2tsx 0.1.6 breaks `astro check` ("convertToTsx is not a function"); pin 0.1.5
+npm pkg set overrides.@astrojs/astro2tsx=0.1.5 && npm i
 ```
 
 ```
