@@ -3,9 +3,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { swapFailed } from './sample.mjs';
+import { swapFailed, takeLock } from './sample.mjs';
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(`--${k}`); return i > -1 ? args[i + 1] : d; };
@@ -75,16 +75,7 @@ if (args.includes('--dry-run')) {
   console.log('Replacement rounds use ordered reserves for failed selected sites; their identities depend on capture results.');
   process.exit(0);
 }
-const lock = path.join(data, 'shoot.lock');
-if (fs.existsSync(lock)) {
-  const pid = +fs.readFileSync(lock, 'utf8');
-  let alive = true;
-  try { process.kill(pid, 0); } catch (e) { if (e.code === 'ESRCH') alive = false; else throw e; }
-  if (alive) throw new Error(`Another batch is running (PID ${pid})`);
-  fs.unlinkSync(lock);
-}
-fs.writeFileSync(lock, String(process.pid), { flag: 'wx' });
-process.on('exit', () => { try { fs.unlinkSync(lock); } catch {} });
+process.on('exit', takeLock(path.join(data, 'shoot.lock')));
 if (fresh) {
   const evidence = path.join(data, 'evidence');
   if (fs.existsSync(evidence)) fs.renameSync(evidence, path.join(data, `evidence-old-${new Date().toISOString().replace(/[:.]/g, '-')}-${process.pid}`));
@@ -94,7 +85,7 @@ if (previous?.pendingSwap) { write(sampleFile, sample); delete previous.pendingS
 const log = (line) => { console.log(line); fs.appendFileSync(path.join(data, 'shoot.log'), line + '\n'); };
 const active = new Set(), activeSites = new Map();
 const started = Date.now();
-let round = previous?.round || 0;
+let round = previous?.finished ? 0 : previous?.round || 0; // a finished run's rounds don't use up the next run's
 let phase = previous?.finished ? 'capturing' : previous?.phase || 'capturing';
 let roundSlugs = !previous?.finished && previous?.roundSlugs || sites().map((s) => s.slug);
 let completed = new Set(previous?.finished ? [] : previous?.completed || []);
@@ -109,13 +100,26 @@ function progress(finished = false, pendingSwap) {
     active: activeSites.size ? activeSites.values().next().value : null, activeSites: [...activeSites.values()],
     medianSeconds: n ? (durations[Math.floor((n - 1) / 2)] + durations[Math.floor(n / 2)]) / 2 : null, perTier, lastErrors, ...(pendingSwap ? { pendingSwap } : {}) });
 }
+// Every process under `pid` (POSIX). Playwright starts Chromium in a process group of its own, so the child's group
+// alone misses the browser.
+function descendants(pid) {
+  let rows;
+  try { rows = execFileSync('ps', ['-eo', 'pid=,ppid='], { encoding: 'utf8' }).trim().split('\n').map((l) => l.trim().split(/\s+/).map(Number)); } catch { return []; }
+  const out = [];
+  for (let i = 0, ids = [pid]; i < ids.length; i++) for (const [p, pp] of rows) if (pp === ids[i]) { ids.push(p); out.push(p); }
+  return out;
+}
 async function killTree(child) {
   if (!child.pid) return;
-  if (process.platform === 'win32') await new Promise((resolve) => {
+  if (process.platform === 'win32') return new Promise((resolve) => {
     const killer = spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
     killer.on('error', resolve); killer.on('close', resolve);
   });
-  else { try { process.kill(-child.pid, 'SIGKILL'); } catch {} }
+  // SIGTERM first, so Playwright closes its browsers and temp profiles; then SIGKILL whatever is left, Chromium included
+  const tree = descendants(child.pid);
+  try { process.kill(-child.pid, 'SIGTERM'); } catch {}
+  if (child.exitCode === null && child.signalCode === null) await new Promise((resolve) => { const t = setTimeout(resolve, 5000); child.once('close', () => { clearTimeout(t); resolve(); }); });
+  for (const p of [-child.pid, ...tree, ...tree.map((p) => -p)]) try { process.kill(p, 'SIGKILL'); } catch {}
 }
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, async () => { await Promise.all([...active].map(killTree)); process.exit(130); });
 
@@ -169,7 +173,8 @@ async function capture(site) {
 progress();
 while (true) {
   if (phase === 'capturing') {
-    const queue = sites().filter((s) => roundSlugs.includes(s.slug));
+    // also any selected site never attempted: a resume with a wider --only/--limit, or a slot sample.mjs --replace refilled
+    const queue = sites().filter((s) => roundSlugs.includes(s.slug) || !statusFor(s));
     log(`Capture round ${round}/${swapRounds}: ${queue.length} selected sites`);
     let index = 0;
     await Promise.all(Array.from({ length: jobs }, async () => { while (index < queue.length) await capture(queue[index++]); }));

@@ -41,23 +41,26 @@ function cachedChromes() {
 // The WebGL renderer string of a blank page; software GPUs (SwiftShader, llvmpipe, Basic Render) are flagged.
 const SOFTWARE = /swiftshader|llvmpipe|softpipe|software|basic render|microsoft basic/i;
 async function renderer(browser) {
-  const page = await browser.newPage();
+  let page;
   try {
+    page = await browser.newPage();
     const name = await page.evaluate(() => {
       const gl = document.createElement('canvas').getContext('webgl2') || document.createElement('canvas').getContext('webgl');
       if (!gl) return null;
       const x = gl.getExtension('WEBGL_debug_renderer_info');
-      return String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+      const name = gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
+      return name ? String(name) : null; // a lost context answers null
     });
     return { renderer: name, software: !name || SOFTWARE.test(name) };
-  } catch { return { renderer: null, software: true }; } finally { await page.close().catch(() => {}); }
+  } catch { return { renderer: null, software: true }; } finally { await page?.close().catch(() => {}); }
 }
 
 // Real GPU first: the new headless ('chromium' channel) with the platform's ANGLE backend, then the
 // other launches. A launch that only gets a software renderer is kept in case nothing better comes;
 // --enable-unsafe-swiftshader keeps WebGL working on machines with no GPU. The winner carries
 // `browser.gpu = { renderer, software }`. With `software`, the GPU is off and the first launch that works
-// wins: the relaunch after a crash must not hit the same GPU again.
+// wins: the relaunch after a crash must not hit the same GPU again. A software launch with working WebGL beats
+// one without (renderer null); when no GPU launch got WebGL at all, the GPU flags are dropped and it tries again.
 export async function launch({ software = false } = {}) {
   const pw = await loadPlaywright();
   const chromium = pw.chromium || pw.default?.chromium;
@@ -71,10 +74,13 @@ export async function launch({ software = false } = {}) {
   for (const opts of tries) {
     let browser;
     try { browser = await chromium.launch({ ...opts, args }); } catch { continue; }
-    const gpu = await renderer(browser);
+    const gpu = browser.isConnected() ? await renderer(browser) : null;
+    if (!gpu || !browser.isConnected()) { await browser.close().catch(() => {}); continue; }
     if (!gpu.software || software) { await soft?.close().catch(() => {}); return Object.assign(browser, { gpu }); }
-    if (soft) await browser.close().catch(() => {}); else soft = Object.assign(browser, { gpu });
+    if (!soft || (soft.gpu.renderer === null && gpu.renderer !== null)) { await soft?.close().catch(() => {}); soft = Object.assign(browser, { gpu }); }
+    else await browser.close().catch(() => {});
   }
+  if (soft && soft.gpu.renderer === null && !software) { await soft.close().catch(() => {}); return launch({ software: true }); }
   if (soft) return soft;
   console.error('No Chromium found. Run: npx playwright install chromium');
   process.exit(1);

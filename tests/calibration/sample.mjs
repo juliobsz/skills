@@ -5,6 +5,21 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// The batch lock in data/shoot.lock holds the owner's PID. A lock whose PID is gone, or that is empty or garbled (a
+// process killed between creating and writing it), is stale. Returns a release that removes the lock only while it is
+// still ours.
+export function takeLock(lock) {
+  for (let tries = 0; ; tries++) {
+    try { fs.writeFileSync(lock, String(process.pid), { flag: 'wx' }); break; } catch (e) { if (e.code !== 'EEXIST' || tries) throw e; }
+    const pid = parseInt(fs.readFileSync(lock, 'utf8'), 10);
+    let alive = Number.isInteger(pid) && pid > 0;
+    if (alive) try { process.kill(pid, 0); } catch (e) { if (e.code === 'ESRCH') alive = false; else throw e; }
+    if (alive) throw new Error(`Another batch is running (PID ${pid})`);
+    fs.rmSync(lock, { force: true });
+  }
+  return () => { try { if (fs.readFileSync(lock, 'utf8') === String(process.pid)) fs.unlinkSync(lock); } catch {} };
+}
+
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(`--${k}`); return i > -1 ? args[i + 1] : d; };
 const dir = path.resolve(opt('data', path.join(path.dirname(fileURLToPath(import.meta.url)), 'data')));
@@ -66,15 +81,7 @@ function replaceSites() {
   const reason = opt('reason', '');
   if (!slugs.size || !reason.trim() || reason.startsWith('--')) throw new Error('--replace needs slugs and --reason needs a reason');
   if (args.includes('--swap-failed')) throw new Error('Use --replace or --swap-failed, not both');
-  const lock = path.join(dir, 'shoot.lock');
-  if (fs.existsSync(lock)) {
-    const pid = +fs.readFileSync(lock, 'utf8');
-    let alive = true;
-    try { process.kill(pid, 0); } catch (e) { if (e.code === 'ESRCH') alive = false; else throw e; }
-    if (alive) throw new Error(`Another batch is running (PID ${pid})`);
-    fs.unlinkSync(lock);
-  }
-  fs.writeFileSync(lock, String(process.pid), { flag: 'wx' });
+  const release = takeLock(path.join(dir, 'shoot.lock'));
   try {
     const progressFile = path.join(dir, 'progress.json');
     if (fs.existsSync(progressFile) && read(progressFile).pendingSwap) throw new Error('Resume shoot-all to finish its pending swap before replacing sites');
@@ -98,7 +105,7 @@ function replaceSites() {
     }
     for (const message of messages) console.log(message);
     return sample;
-  } finally { fs.unlinkSync(lock); }
+  } finally { release(); }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -120,13 +127,13 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     });
     sample = { seed, createdAt: new Date().toISOString(), counts, sites: [], reserve: { sotd: [], hm: [], nominee: [] } };
     for (const tier of tiers) {
-      const pool = dataset.filter((s) => s.award === tier).sort((a, b) => a.slug.localeCompare(b.slug)).map((s) => ({ slug: s.slug, url: s.url, tier, niche: [...new Set(s.niche || [])], tech: [...new Set(s.tech || [])], overall: s.jury?.overall ?? null }));
+      const pool = dataset.filter((s) => s.award === tier).sort((a, b) => a.slug.localeCompare(b.slug, 'en')).map((s) => ({ slug: s.slug, url: s.url, tier, niche: [...new Set(s.niche || [])], tech: [...new Set(s.tech || [])], overall: s.jury?.overall ?? null }));
       if (pool.length < counts[tier] + 8) throw new Error(`Not enough eligible ${tier} sites for sample plus 8 reserves`);
       const bins = new Map();
       if (tier === 'sotd') {
         if (counts[tier] % 4) throw new Error('--sotd must be divisible by 4');
         if (pool.some((s) => !Number.isFinite(s.overall))) throw new Error('SOTD missing jury.overall');
-        [...pool].sort((a, b) => a.overall - b.overall || a.slug.localeCompare(b.slug)).forEach((s, i) => bins.set(s.slug, Math.floor(i * 4 / pool.length)));
+        [...pool].sort((a, b) => a.overall - b.overall || a.slug.localeCompare(b.slug, 'en')).forEach((s, i) => bins.set(s.slug, Math.floor(i * 4 / pool.length)));
       }
       const selected = [];
       const pick = (eligible) => {

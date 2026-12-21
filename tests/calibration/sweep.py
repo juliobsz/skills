@@ -17,14 +17,19 @@ CELL_W, CELL_H, GAP, MARGIN = 836, 241, 12, 12
 
 def tile(path, width, font):
     result = Image.new("RGB", (width + 2, 205), "#dddddd")
-    if path.is_file():
+    try:
         with Image.open(path) as source:
             preview = source.convert("RGB")
+    except FileNotFoundError:
+        preview, note = None, "missing"
+    except (OSError, ValueError):  # a PNG cut short when its shoot was killed
+        preview, note = None, "corrupt"
+    if preview:
         preview.thumbnail((width, 203), Image.Resampling.LANCZOS)
         result.paste(preview, (1 + (width - preview.width) // 2,
                                1 + (203 - preview.height) // 2))
     else:
-        ImageDraw.Draw(result).text((8, 90), "missing", font=font, fill="#555555")
+        ImageDraw.Draw(result).text((8, 90), note, font=font, fill="#555555")
     ImageDraw.Draw(result).rectangle((0, 0, width + 1, 204), outline="#888888")
     return result
 
@@ -64,10 +69,14 @@ def main():
         by_page = {path.name: [] for path in sorted(shots.iterdir()) if path.is_dir()} if shots.is_dir() else {}
         for path in sorted(shots.rglob("*.png")):
             page = path.parent.relative_to(shots).as_posix()
-            with Image.open(path) as source:
-                preview = source.copy()
-            preview.thumbnail((320, 320), Image.Resampling.LANCZOS)
-            stddev = ImageStat.Stat(preview.convert("L")).stddev[0]
+            try:
+                with Image.open(path) as source:
+                    preview = source.copy()
+            except (OSError, ValueError):  # unreadable counts as blank: nothing to score in it
+                preview = None
+            if preview:
+                preview.thumbnail((320, 320), Image.Resampling.LANCZOS)
+            stddev = ImageStat.Stat(preview.convert("L")).stddev[0] if preview else 0.0
             by_page.setdefault(page, []).append((path.name, stddev))
             scanned += 1
             if stddev < 4:
