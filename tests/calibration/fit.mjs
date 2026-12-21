@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Phase 3 and 4 (ADR 0001, sections 2, 3 and 6): fit the critic-to-jury mapping and compare it with the baselines.
-//   node tests/calibration/fit.mjs                 training set only: leave-one-out on the 35 train sites
+//   node tests/calibration/fit.mjs [--critic dir]  training set only: leave-one-out on the 35 train sites
+//     --critic: the folder of critic replies under data/ (default critic/packet; e.g. critic/astra/ladder)
 //   node tests/calibration/fit.mjs --test --once   Phase 4: fit on train, score the test set ONE time
-// Critic scores come from data/critic/packet/<slug>-1.md (the last fenced json block; the overall is recomputed
+// Critic scores come from data/<critic dir>/<slug>-1.md (the last fenced json block; the overall is recomputed
 // from the four categories). Jury truth and tags come from data/sites.json.
 //
 // Every site has a target range: a Site of the Day its published overall, an Honorable Mention 6.5 to 7.2, a
@@ -23,6 +24,7 @@ const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(`--${k}`); return i > -1 ? args[i + 1] : d; };
 const data = path.resolve(opt('data', path.join(here, 'data')));
 const testMode = args.includes('--test');
+const criticDir = path.join(data, opt('critic', path.join('critic', 'packet')));
 const read = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
 
 const sample = read(path.join(data, 'sample.json'));
@@ -38,7 +40,7 @@ const tierOf = (est) => est >= 7.2 ? 'sotd' : est >= 6.5 ? 'hm' : 'nominee';
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
 function critic(slug) {
-  const file = path.join(data, 'critic', 'packet', `${slug}-1.md`);
+  const file = path.join(criticDir, `${slug}-1.md`);
   if (!fs.existsSync(file)) return null;
   const blocks = [...fs.readFileSync(file, 'utf8').matchAll(/```json\s*([\s\S]*?)```/g)];
   if (!blocks.length) return null;
@@ -111,7 +113,7 @@ const tagPool = scraped.filter((s) => split.get(s.slug) !== 'test');
 console.log(`train: ${scored.length} of ${train.length} sites have a critic score${missing.length ? ` (missing: ${missing.join(', ')})` : ''}`);
 if (scored.length < 10) process.exit(0);
 
-const out = { setup: 'Gemini Neon (gemini-4-neon), medium thought level, packet evidence, one critic per site', train: {}, params: {} };
+const out = { critic: path.relative(data, criticDir), train: {}, params: {} };
 // Leave-one-out on the training set. The tag model leaves the site out of its larger pool the same way.
 for (const [name, m] of Object.entries(models)) {
   const rows = scored.map((s) => {
@@ -144,7 +146,7 @@ for (const [k, c] of Object.entries(out.categories)) console.log(`${k.padEnd(11)
 
 if (testMode) {
   // Phase 4: once. A marker makes a second scoring of this test set refuse (ADR 0001 section 3).
-  const marker = path.join(data, 'test-scored.json');
+  const marker = path.join(data, 'test-scored.json'); // one per test set, whatever the critic
   if (fs.existsSync(marker)) { console.error(`\nThe test set was already scored (${marker}). Another attempt needs a fresh test set.`); process.exit(1); }
   if (!args.includes('--once')) { console.error('\nScoring the test set is one-shot: pass --test --once.'); process.exit(1); }
   const test = withCritic(testSlugs);
@@ -157,4 +159,4 @@ if (testMode) {
   console.log(`\nTest set (${test.length} sites, scored once):\nmodel       error  <=0.3   tier    sotd  spearman`);
   for (const [name, m] of Object.entries(res)) console.log(`${name.padEnd(9)} ${fmt(m)}`);
 }
-fs.writeFileSync(path.join(data, 'fit.json'), JSON.stringify(out, null, 2));
+fs.writeFileSync(path.join(data, `fit-${path.relative(data, criticDir).replace(/[\\/]/g, '-')}.json`), JSON.stringify(out, null, 2));

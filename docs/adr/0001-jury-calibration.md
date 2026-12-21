@@ -1,6 +1,6 @@
 # ADR 0001: Calibrating /jury against real Awwwards juries
 
-- Status: accepted, in progress; critic changed to Gemini Neon on 2026-12-21 (section 1)
+- Status: accepted, in progress; critic changed to Gemini Neon, then GPT 6.3 Astra, on 2026-12-21 (section 1)
 - Date: 2026-10-20
 - Tooling: `tests/calibration/`. Results: `jury/references/calibration.md`.
 
@@ -40,6 +40,11 @@ critic runs moved to Neon to keep that budget for other work. That one Opus run 
 reference and is not part of the fit. The fitted formula describes a Neon critic: /jury's card
 quotes it only for a Neon critic, and a card scored on another model says its estimate is
 uncalibrated.
+
+Amended again 2026-12-21: Neon's quota ran out after Phase 3, so the critic is now **GPT 6.3 Astra
+(`gpt-6.3-astra`) at medium reasoning effort**, and Phases 3 to 4 run on it. The Neon results (Phase 2
+packet check, Phase 3 training fit) stay as a reference and are not mixed into the Astra fit. The
+packet check is not repeated on Astra; its retest noise is measured again on the same 6 sites.
 
 ### 2. Every site gets a target range
 
@@ -121,6 +126,16 @@ If Phase 3 shows the critic can't separate the tiers, we test a small **referenc
 A/B on the training set: at most 6 anchors from this dataset, one contact sheet and the real
 result each, spanning tiers (nominee to top Site of the Day) and different niches and stacks.
 It ships only if it lowers the leave-one-out error.
+
+Phase 3 on Neon (reference, 2026-12-21, `fit.mjs`, leave-one-out on 35 training sites): the
+critic orders the tiers (mean 6.67 Site of the Day, 6.31 Honorable Mention, 6.08 nominee) but they
+overlap widely (nominees 4.40 to 7.10). The best mapping, 3.78 + 0.5 x critic, had mean interval
+error 0.242 against 0.273 for the constant, tier accuracy 54% against 40%, but only 69% of sites
+within 0.3 and a 0.30 error on Sites of the Day, where the constant gets 0.18. Two of the section 3
+criteria would fail, so the ladder A/B runs (`ladder.mjs`): anchors gil-huybrecht, aardvark-book-club
+(Site of the Day), bulbs-series, rio-property (Honorable Mention), le-saint-georges,
+cartooneast-portfolio (nominee), all training sites; an anchor's own brief leaves it out. Both arms,
+with and without the ladder, run on Astra.
 
 ### 8. Data stays local
 
