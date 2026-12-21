@@ -174,14 +174,15 @@ Always QA a **production build**, not the dev server:
 ```bash
 # Next.js:  npm run build && npx next start -p 4400        (run in background)
 # Astro:    npm run build && node $SKILL/scripts/serve.mjs dist --port 4400
-node $SKILL/scripts/shoot.mjs http://127.0.0.1:4400/ --crawl --nav   # screenshots, vitals, axe, keyboard, hover
+node $SKILL/scripts/shoot.mjs http://127.0.0.1:4400/ --crawl --nav --budget 3600   # screenshots, vitals, axe, keyboard, hover
 node $SKILL/scripts/audit.mjs http://127.0.0.1:4400/ > .shots/audit.txt   # SEO/meta/a11y/weight/placeholders/tells
 ```
 
 - If `shoot.mjs` reports no Chromium, run `npx playwright install chromium` once.
 - `--crawl` shoots one page of every type (home, each top-level page, one case page per
   collection) plus the 404, each to its end, into `.shots/<page>/`. Inner pages and end states
-  hide the worst bugs. Pass a single URL without `--crawl` to re-shoot one page while fixing.
+  hide the worst bugs. `--budget 3600` keeps every page type (the default 600 s budget is for
+  reviewing live sites). Pass a single URL without `--crawl` to re-shoot one page while fixing.
 - **Look at every screenshot**: desktop, mobile, reduced-motion, keyboard-focus (`k-*`),
   hover (`h-*`) and transition frames. Read `.shots/summary.json`, then each `report.json`, for:
   - console errors and failed requests
