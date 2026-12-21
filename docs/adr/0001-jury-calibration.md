@@ -137,6 +137,15 @@ criteria would fail, so the ladder A/B runs (`ladder.mjs`): anchors gil-huybrech
 cartooneast-portfolio (nominee), all training sites; an anchor's own brief leaves it out. Both arms,
 with and without the ladder, run on Astra.
 
+Ladder A/B on Astra (2026-12-22, `fit.mjs --critic critic/astra/packet` and `critic/astra/ladder`,
+leave-one-out on the 35 training sites): without the ladder the best mapping (a line) has mean
+interval error 0.277, against 0.273 for the constant; with the ladder the best (an offset) has 0.306.
+The ladder raised the error, so it does **not** ship. It pulled the tiers together rather than apart
+(critic means without / with it: Site of the Day 6.89 / 6.87, Honorable Mention 6.74 / 6.68,
+nominee 6.45 / 6.61). Astra's retest noise on the 6 Phase 2 sites is 0.315, above 0.3, so under
+section 5 each site needs the median of 3 packet critics. With one critic per site, Astra does not
+beat the constant baseline.
+
 ### 8. Data stays local
 
 `tests/calibration/data/` (cached Awwwards pages, screenshots of other people's sites) is
