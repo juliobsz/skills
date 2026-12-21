@@ -1,6 +1,6 @@
 # ADR 0001: Calibrating /jury against real Awwwards juries
 
-- Status: accepted, in progress
+- Status: accepted, in progress; critic changed to Gemini Neon on 2026-12-21 (section 1)
 - Date: 2026-10-20
 - Tooling: `tests/calibration/`. Results: `jury/references/calibration.md`.
 
@@ -29,9 +29,17 @@ never won (`tests/calibration/scrape.mjs`). It changed how the goal has to be me
 
 ### 1. One critic setup
 
-The calibration holds for **Opus 5.5 at medium effort**, run as a fresh subagent with the same
-blind brief as /jury: it gets the evidence and `quality-bar.md`, never `calibration.md`, and
-doesn't open the site or search the web. Runs on another model or effort don't mix with these.
+The calibration holds for **Gemini Neon (`gemini-4-neon`) at medium thought level**, run as a
+fresh subagent with the same blind brief as /jury: it gets the evidence and `quality-bar.md`,
+never `calibration.md`, and doesn't open the site or search the web. Runs on another model or
+effort don't mix with these.
+
+Amended 2026-12-21: the setup was Opus 5.5 at medium effort. One Opus full-evidence critic
+(`maria-vasilyeva-portfolio`, 2026-10-28) used about 15% of a 5-hour Claude usage window, so the
+critic runs moved to Neon to keep that budget for other work. That one Opus run is kept for
+reference and is not part of the fit. The fitted formula describes a Neon critic: /jury's card
+quotes it only for a Neon critic, and a card scored on another model says its estimate is
+uncalibrated.
 
 ### 2. Every site gets a target range
 
@@ -126,7 +134,7 @@ git-ignored. The repo gets the tooling, this ADR and aggregate results in `calib
   blind test on 25, instead of two sites.
 - Precision among Sites of the Day stays limited by jury noise (about 0.13). The card should say
   so instead of implying a sharper number.
-- The calibration is tied to Opus 5.5 at medium effort. A new default model means a new run of
+- The calibration is tied to Gemini Neon at medium thought level. A new critic model means a new run of
   Phases 2 to 4 (the evidence from Phase 1 can be reused if it is recent enough).
 - Honorable Mention and nominee sites are weeks old when shot, so some have changed since they
   were judged. This adds noise we accept rather than measure.

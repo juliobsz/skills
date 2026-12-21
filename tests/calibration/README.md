@@ -4,7 +4,8 @@ Tooling that measures how far /jury's critic lands from real Awwwards juries, so
 can turn the critic's strict score into a jury estimate. It is for maintainers and does not ship
 with the skill. Results go in `jury/references/calibration.md`.
 
-The calibration targets one critic setup: **Opus 5.5 at medium effort**. A different model or
+The calibration targets one critic setup: **Gemini Neon at medium thought level** (Opus 5.5 at
+medium effort until 2026-12-21, see the ADR). A different model or
 effort has a different gap, so runs on other setups don't mix with these. The plan, the sample
 and the success criteria are in [ADR 0001](../../docs/adr/0001-jury-calibration.md).
 
@@ -60,9 +61,20 @@ and the success criteria are in [ADR 0001](../../docs/adr/0001-jury-calibration.
    pages. Audit exit 1 is a finding. `data/progress.json` tracks live progress and tier totals;
    `data/shoot.log` records each site and swap round. When detaching, redirect the console to
    separate files to avoid duplicating the runner's append-only log.
-3. **Critic** (model tokens): one fresh Opus 5.5 medium critic per site, reading a compact packet
-   rather than every screenshot.
-4. **Fit and test**: fit the critic-to-jury mapping on a training set; measure once on a held-out
+3. **Packet** (no model tokens): contact sheets and compact metrics per site.
+
+   ```bash
+   cd ~/.cache/jury && node <repo>/tests/calibration/packet.mjs [--only slug1,slug2]
+   ```
+
+   For each shot page, `data/packet/<slug>/` gets `<page>-view.jpg` (first screen large, phone,
+   reduced motion, a spread of scroll frames) and `<page>-interact.jpg` (hover pairs, page
+   transition, keyboard focus), each frame captioned with its file name so citations still
+   work. `metrics.json` holds every report.json without its file list, `audit.txt` is copied,
+   and `brief.md` is the /jury critic brief pointed at the packet. A packet is about 1.5 MB and
+   8 sheets, against about 16 MB and 130 frames of full evidence.
+4. **Critic** (model tokens): one fresh Gemini Neon critic per site, reading the packet.
+5. **Fit and test**: fit the critic-to-jury mapping on a training set; measure once on a held-out
    set nobody tuned against.
 
 `data/` stays out of git: the cached pages and screenshots are other people's work. Commit the
