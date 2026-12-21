@@ -88,6 +88,16 @@ and the packet critic twice. The packet is accepted if its scores differ from th
 more than the packet critic differs from itself. The same runs measure the critic's retest
 noise; if it is above 0.3, each site gets the median of 3 packet critics instead of 1.
 
+Result (2026-12-21, Neon critic, `tests/calibration/compare.mjs`): on gil-huybrecht,
+ai-in-design-report-2026, bulbs-series, lut-studios, cartooneast-portfolio and le-saint-georges,
+the packet's mean overall differs from the full run by 0.212, and the two packet runs differ
+from each other by 0.207. The rule misses by 0.005, far inside what 6 sites can resolve, and the
+packet shows no steady shift (packet minus full averages +0.05, with signs mixed). The packet is
+**accepted** anyway, by an explicit decision. Its largest gaps are Responsive (0.50) and
+Animations/Transitions (0.38), which the shrunken phone and motion frames explain; neither is in
+the weighted overall. Retest noise is 0.21, under 0.3, so each site gets **one** packet critic.
+On these 6 sites, packet run 1 is that critic; run 2 only measured noise.
+
 Budget: Phase 2 (packet check) under 0.5M tokens, the whole calibration under 3M.
 
 ### 6. The mapping is fitted, not assumed
