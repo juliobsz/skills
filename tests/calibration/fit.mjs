@@ -2,6 +2,7 @@
 // Phase 3 and 4 (ADR 0001, sections 2, 3 and 6): fit the critic-to-jury mapping and compare it with the baselines.
 //   node tests/calibration/fit.mjs [--critic dir]  training set only: leave-one-out on the 35 train sites
 //     --critic: the folder of critic replies under data/ (default critic/packet; e.g. critic/astra/ladder)
+//     --median: each site's score is the per-category median of its runs -1, -2 and -3 (ADR 0001 section 5)
 //   node tests/calibration/fit.mjs --test --once   Phase 4: fit on train, score the test set ONE time
 // Critic scores come from data/<critic dir>/<slug>-1.md (the last fenced json block; the overall is recomputed
 // from the four categories). Jury truth and tags come from data/sites.json.
@@ -39,16 +40,24 @@ const err = (est, s) => { const [lo, hi] = range(s); return Math.max(lo - est, e
 const tierOf = (est) => est >= 7.2 ? 'sotd' : est >= 6.5 ? 'hm' : 'nominee';
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
-function critic(slug) {
-  const file = path.join(criticDir, `${slug}-1.md`);
+const MEDIAN = args.includes('--median');
+const SCORE_KEYS = ['design', 'usability', 'creativity', 'content', 'semantics_seo', 'animations', 'accessibility', 'wpo', 'responsive', 'markup'];
+function reply(file) {
   if (!fs.existsSync(file)) return null;
   const blocks = [...fs.readFileSync(file, 'utf8').matchAll(/```json\s*([\s\S]*?)```/g)];
   if (!blocks.length) return null;
   try {
     const s = JSON.parse(blocks.at(-1)[1]);
-    if (!['design', 'usability', 'creativity', 'content'].every((k) => Number.isFinite(s[k]))) return null;
-    return { ...s, overall: 0.4 * s.design + 0.3 * s.usability + 0.2 * s.creativity + 0.1 * s.content };
+    return ['design', 'usability', 'creativity', 'content'].every((k) => Number.isFinite(s[k])) ? s : null;
   } catch { return null; }
+}
+// One critic (<slug>-1.md), or with --median the per-score median of <slug>-1..3.md (all three required).
+function critic(slug) {
+  const runs = (MEDIAN ? [1, 2, 3] : [1]).map((n) => reply(path.join(criticDir, `${slug}-${n}.md`)));
+  if (runs.some((r) => !r)) return null;
+  const med = (xs) => { const v = xs.filter(Number.isFinite).sort((a, b) => a - b); return v.length ? (v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2) : null; };
+  const s = Object.fromEntries(SCORE_KEYS.map((k) => [k, med(runs.map((r) => r[k]))]));
+  return { ...s, overall: 0.4 * s.design + 0.3 * s.usability + 0.2 * s.creativity + 0.1 * s.content };
 }
 
 // Grid search: the parameters with the lowest mean interval error; ties go to the estimate closest to each
@@ -113,7 +122,7 @@ const tagPool = scraped.filter((s) => split.get(s.slug) !== 'test');
 console.log(`train: ${scored.length} of ${train.length} sites have a critic score${missing.length ? ` (missing: ${missing.join(', ')})` : ''}`);
 if (scored.length < 10) process.exit(0);
 
-const out = { critic: path.relative(data, criticDir), train: {}, params: {} };
+const out = { critic: path.relative(data, criticDir), median: MEDIAN, train: {}, params: {} };
 // Leave-one-out on the training set. The tag model leaves the site out of its larger pool the same way.
 for (const [name, m] of Object.entries(models)) {
   const rows = scored.map((s) => {
@@ -159,4 +168,4 @@ if (testMode) {
   console.log(`\nTest set (${test.length} sites, scored once):\nmodel       error  <=0.3   tier    sotd  spearman`);
   for (const [name, m] of Object.entries(res)) console.log(`${name.padEnd(9)} ${fmt(m)}`);
 }
-fs.writeFileSync(path.join(data, `fit-${path.relative(data, criticDir).replace(/[\\/]/g, '-')}.json`), JSON.stringify(out, null, 2));
+fs.writeFileSync(path.join(data, `fit-${path.relative(data, criticDir).replace(/[\\/]/g, '-')}${MEDIAN ? '-median' : ''}.json`), JSON.stringify(out, null, 2));
