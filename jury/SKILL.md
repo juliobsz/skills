@@ -15,8 +15,8 @@ with evidence for every number and a ranked list of fixes.
 **Skill root:** the directory containing this file (`$SKILL`; substitute the absolute path in
 commands). The scripts need Node 20+ and Playwright, plus axe-core for the accessibility pass.
 `references/quality-bar.md` has the system, the rubric and the critic brief.
-`references/calibration.md` has the measured gap between this critic and real juries. It is for
-you, for the score card. Never give it to the critic.
+`references/calibration.md` has how this critic compares with real juries, and the score-card
+rules that follow from it. It is for you, for the score card. Never give it to the critic.
 
 ## Why blind
 
@@ -112,8 +112,7 @@ Estimate, not affiliated with Awwwards. <Independent critic | Self-score>, from 
 
 **The idea, as the critic read it:** one sentence
 **Critic overall: 6.2** (0.4 Design + 0.3 Usability + 0.2 Creativity + 0.1 Content, on the critic's strict scale)
-**Jury estimate: about 7.3** (critic + 1.1, measured on two recent Sites of the Day)
-**Band, from the estimate:** below Honorable Mention (under 6.5) | Honorable Mention range (6.5 to 7.1) | Site of the Day range (7.2 and up)
+Not calibrated: tested on 60 recent Awwwards sites, this score did not predict the jury's (references/calibration.md).
 
 | Criterion | Score | Evidence |
 |---|---|---|
@@ -142,9 +141,8 @@ Mobile LCP and CLS, loader time, FPS, serious axe violations, overflow, `noHover
 Not scored: anything stills can't show (how motion feels, sound).
 ```
 
-Take the offset for the jury estimate from `references/calibration.md` (the 1.1 above is the
-offset when this was written) and follow its rules: the critic's own numbers stay as scored, and
-the developer areas get no jury estimate.
+Follow the rules in `references/calibration.md`: the critic's numbers stay as scored, with no
+jury estimate, offset or award band, for the categories or the developer areas.
 
 Then, in chat only:
 - If the user told you what the site is meant to say, one line: does the critic's reading

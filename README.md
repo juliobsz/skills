@@ -247,18 +247,19 @@ You get `.jury/<host>/scorecard.md`, next to every screenshot and report behind 
 local project, it builds and scores the production output, never the dev server. Re-scoring
 after fixes uses a new critic, so it never anchors on the old numbers.
 
-**Checked against real juries.** Run blind on two October 2026 Sites of the Day, the critic
-scored 6.15 and 6.10 where the jury gave 7.28 and 7.24: stricter, by a steady 1.1. So the card
-shows the critic's score and a jury estimate, and the band comes from the estimate. The critic
-is hardest on what juries rarely check (accessibility, SEO, performance on a throttled phone),
-which is why its fix list catches things a jury lets slide.
+**Checked against real juries.** A blind test on 60 recent Awwwards sites (Sites of the Day,
+Honorable Mentions and nominees) found that the critic's score rises with the award tier but
+doesn't predict it: the tiers overlap too much, and no formula turned the score into a jury
+estimate better than a fixed guess. So the card shows the critic's own strict scores and says
+they're uncalibrated, with no jury estimate or award band. The critic is hardest on what juries
+rarely check (accessibility, SEO, performance on a throttled phone), which is why its fix list
+catches things a jury lets slide.
 
 /awwwards runs the same rubric, scripts and blind critic in its own QA loop, so a site it built
 and a site you built are judged the same way.
 
-- **It's an estimate.** /jury isn't affiliated with Awwwards. The criteria and weights are
-  theirs, and public. The jury estimate rests on two sites, both winners; how it holds for
-  weaker sites isn't measured yet.
+- **It's not a jury.** /jury isn't affiliated with Awwwards. The criteria and weights are
+  theirs, and public, but the score isn't calibrated to their juries' (see above).
 - **It judges stills and measurements.** How motion feels, and sound, stay out of the score.
 - **It needs a page it can reach.** Anything behind a login can't be scored; give it a local
   build instead.
