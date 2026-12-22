@@ -146,6 +146,14 @@ nominee 6.45 / 6.61). Astra's retest noise on the 6 Phase 2 sites is 0.315, abov
 section 5 each site needs the median of 3 packet critics. With one critic per site, Astra does not
 beat the constant baseline.
 
+Median of 3 on Astra (2026-12-22, `fit.mjs --critic critic/astra/packet --median`, 105 runs on the 35
+training sites): the best mapping is an offset (critic - 0.04) with mean interval error 0.292, 71%
+within 0.3, tier accuracy 40% and 0.50 on Sites of the Day, against 0.273, 63%, 40% and 0.18 for the
+constant. The line collapses (Spearman -0.01). Median critic means are Site of the Day 6.95, Honorable
+Mention 6.91, nominee 6.61; three runs of one site span 0.61 on average. The median removes noise, but
+the signal under it is too weak: no Astra setup beats the constant, so section 3 criterion 2 already
+fails on the training set and the test set stays unscored.
+
 ### 8. Data stays local
 
 `tests/calibration/data/` (cached Awwwards pages, screenshots of other people's sites) is
