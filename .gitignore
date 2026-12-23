@@ -9,6 +9,7 @@
 !/jury/
 !/README.md
 !/LICENSE
+!/docs/
 
 # Tests: only the generator, the two fixture apps the references are built from, and the audit and serve checks.
 # Sites built with the skill (mara, julio, kestrel, ...) stay local.
@@ -21,9 +22,12 @@
 !/tests/_gen/
 !/tests/nexttest/
 !/tests/astrotest/
+!/tests/calibration/
+/tests/calibration/data/
 
 # Dependencies and generated site files (at any depth)
 node_modules/
+__pycache__/
 dist/
 .astro/
 .next/

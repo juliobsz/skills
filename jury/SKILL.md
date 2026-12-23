@@ -15,8 +15,6 @@ with evidence for every number and a ranked list of fixes.
 **Skill root:** the directory containing this file (`$SKILL`; substitute the absolute path in
 commands). The scripts need Node 20+ and Playwright, plus axe-core for the accessibility pass.
 `references/quality-bar.md` has the system, the rubric and the critic brief.
-`references/calibration.md` has the measured gap between this critic and real juries. It is for
-you, for the score card. Never give it to the critic.
 
 ## Why blind
 
@@ -67,16 +65,27 @@ node $SKILL/scripts/audit.mjs <url> > <abs>/.jury/<host>/audit.txt
 ```
 
 - `shoot.mjs --crawl` takes one page of every type (home, each top-level page, one item per
-  collection) plus the 404. For each: desktop at 1440, a phone at 390 throttled to a mid-range
-  device (4x CPU, slow 4G), reduced motion, keyboard focus, rest/hover pairs for pointer
-  targets, idle motion, and page-transition frames. Allow a minute or two per page.
+  collection) in the start URL's language, plus the 404. Links in the header and nav come first,
+  and legal, account, feed and platform URLs are skipped. For each: desktop at 1440, a phone at
+  390 throttled to a mid-range device (4x CPU, slow 4G), reduced motion, keyboard focus,
+  rest/hover pairs for pointer targets, idle motion, and page-transition frames. Allow a minute
+  or two per page. After `--budget <seconds>` (default 600) it starts no new page type except
+  the 404; `summary.json` is rewritten after every page and lists the skipped ones as
+  `skipped: "time budget"`. Say so on the card when pages were skipped.
 - `audit.mjs` exits with code 1 when it finds a FAIL. That is a finding, not a broken run.
 - For a quick look at one page, drop `--crawl` and pass `--max 10` to the audit. Say on the
   card that it covers one page.
 - **Check the evidence is real before scoring.** Open `shots/home/d-01-hero.png` and
   `shots/summary.json`. A bot challenge, a login wall, an error page, or a blank frame with
   errors in `report.json` means there is nothing to score: stop and tell the user. A cookie
-  banner is not a reason to stop. Visitors see it too, so it counts.
+  banner is not a reason to stop. Visitors see it too, so it counts. The shoot clicks one
+  accept button on an age gate, consent banner or enter splash once the intro has settled, after saving a frame
+  of it (`*-00-gate.png`); `dismissed` in the summary says what it clicked. On the throttled phone a
+  splash or loader still up after that is waited out for up to 20 s more: `phoneCoverWait` says how
+  long and how it ended (a `timeout` means `m-01-hero` still shows the cover), a slow start to weigh, not a broken page.
+- **Say which GPU rendered it.** Evidence runs on the machine's GPU when there is one. When
+  `softwareGpu` is true in `summary.json` or `report.json`, WebGL ran on a software renderer, so
+  FPS and WebGL effects understate a real device: the card must say so.
 - Crawling is light: at most 40 HTML pages for the audit and 8 page types for screenshots.
   Don't raise those limits on a site the user doesn't own.
 
@@ -84,7 +93,7 @@ node $SKILL/scripts/audit.mjs <url> > <abs>/.jury/<host>/audit.txt
 
 - **With subagents:** give a fresh one the critic brief from `references/quality-bar.md`
   ("Critic brief"), with its three paths filled in (the rubric, `.jury/<host>/shots/`,
-  `.jury/<host>/audit.txt`). Give it nothing else, and never `calibration.md`. It reads every
+  `.jury/<host>/audit.txt`). Give it nothing else. It reads every
   screenshot, so your own context stays small.
 - **Without subagents:** score it yourself under the same brief, from the evidence alone, and
   mark the card as a self-score.
@@ -101,8 +110,7 @@ Estimate, not affiliated with Awwwards. <Independent critic | Self-score>, from 
 
 **The idea, as the critic read it:** one sentence
 **Critic overall: 6.2** (0.4 Design + 0.3 Usability + 0.2 Creativity + 0.1 Content, on the critic's strict scale)
-**Jury estimate: about 7.3** (critic + 1.1, measured on two recent Sites of the Day)
-**Band, from the estimate:** below Honorable Mention (under 6.5) | Honorable Mention range (6.5 to 7.1) | Site of the Day range (7.2 and up)
+The critic's strict score, not calibrated against real Awwwards juries.
 
 | Criterion | Score | Evidence |
 |---|---|---|
@@ -131,9 +139,8 @@ Mobile LCP and CLS, loader time, FPS, serious axe violations, overflow, `noHover
 Not scored: anything stills can't show (how motion feels, sound).
 ```
 
-Take the offset for the jury estimate from `references/calibration.md` (the 1.1 above is the
-offset when this was written) and follow its rules: the critic's own numbers stay as scored, and
-the developer areas get no jury estimate.
+Report the critic's numbers as scored. Don't add an offset, turn them into a jury estimate, or
+name an award they would likely win, for the categories or the developer areas.
 
 Then, in chat only:
 - If the user told you what the site is meant to say, one line: does the critic's reading
