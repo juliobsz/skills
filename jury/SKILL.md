@@ -67,16 +67,27 @@ node $SKILL/scripts/audit.mjs <url> > <abs>/.jury/<host>/audit.txt
 ```
 
 - `shoot.mjs --crawl` takes one page of every type (home, each top-level page, one item per
-  collection) plus the 404. For each: desktop at 1440, a phone at 390 throttled to a mid-range
-  device (4x CPU, slow 4G), reduced motion, keyboard focus, rest/hover pairs for pointer
-  targets, idle motion, and page-transition frames. Allow a minute or two per page.
+  collection) in the start URL's language, plus the 404. Links in the header and nav come first,
+  and legal, account, feed and platform URLs are skipped. For each: desktop at 1440, a phone at
+  390 throttled to a mid-range device (4x CPU, slow 4G), reduced motion, keyboard focus,
+  rest/hover pairs for pointer targets, idle motion, and page-transition frames. Allow a minute
+  or two per page. After `--budget <seconds>` (default 600) it starts no new page type except
+  the 404; `summary.json` is rewritten after every page and lists the skipped ones as
+  `skipped: "time budget"`. Say so on the card when pages were skipped.
 - `audit.mjs` exits with code 1 when it finds a FAIL. That is a finding, not a broken run.
 - For a quick look at one page, drop `--crawl` and pass `--max 10` to the audit. Say on the
   card that it covers one page.
 - **Check the evidence is real before scoring.** Open `shots/home/d-01-hero.png` and
   `shots/summary.json`. A bot challenge, a login wall, an error page, or a blank frame with
   errors in `report.json` means there is nothing to score: stop and tell the user. A cookie
-  banner is not a reason to stop. Visitors see it too, so it counts.
+  banner is not a reason to stop. Visitors see it too, so it counts. The shoot clicks one
+  accept button on an age gate, consent banner or enter splash once the intro has settled, after saving a frame
+  of it (`*-00-gate.png`); `dismissed` in the summary says what it clicked. On the throttled phone a
+  splash or loader still up after that is waited out for up to 20 s more: `phoneCoverWait` says how
+  long and how it ended (a `timeout` means `m-01-hero` still shows the cover), a slow start to weigh, not a broken page.
+- **Say which GPU rendered it.** Evidence runs on the machine's GPU when there is one. When
+  `softwareGpu` is true in `summary.json` or `report.json`, WebGL ran on a software renderer, so
+  FPS and WebGL effects understate a real device: the card must say so.
 - Crawling is light: at most 40 HTML pages for the audit and 8 page types for screenshots.
   Don't raise those limits on a site the user doesn't own.
 
