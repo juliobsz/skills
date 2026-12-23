@@ -96,7 +96,7 @@ async function pickPages(start, max, browser) {
         continue;
       }
       const type = typeOf(loc ? segs.slice(1) : segs);
-      if (!type) continue;
+      if (!type || type === '404') continue; // the 404 is shot from a missing URL already
       if (!types.has(type) && types.size < max) { types.set(type, next.href); fresh.push(next.href); }
       queue.push(next.href);
     }
@@ -108,7 +108,7 @@ async function pickPages(start, max, browser) {
     let html = '';
     let base = u;
     try {
-      const r = await fetch(u);
+      const r = await fetch(u, { signal: AbortSignal.timeout(15000) });
       if (!r.ok || !(r.headers.get('content-type') || '').includes('html')) continue;
       html = await r.text();
       base = r.url || u;
@@ -117,7 +117,7 @@ async function pickPages(start, max, browser) {
     const head = (html.match(/<(header|nav)\b[\s\S]*?<\/\1>/gi) || []).join('\n');
     take([...(head + '\n' + html).matchAll(/<a\b[^>]*\shref=["']([^"'#]+)[^"']*["']/gi)].map((m) => m[1].replace(/&amp;/g, '&')), base);
   }
-  useSpare();
+  // the unprefixed fallback waits for the rendered pass: a locale site's own-language nav is often drawn by JS
   const htmlTypes = types.size - 1;
   let pickedBy = 'html';
   if (types.size < 4 && browser) {
@@ -128,7 +128,7 @@ async function pickPages(start, max, browser) {
     try {
       const page = await ctx.newPage();
       fresh.length = 0;
-      // The start URL, then up to 3 of the pages it led to (/work -> /work/x), 90 s in all.
+      // The start URL, then up to 3 of the pages it led to, or else the ones already found (/work -> /work/x), 90 s in all.
       for (let i = -1; i < Math.min(fresh.length, 3) && types.size < max && Date.now() - t0 < 90000; i++) {
         try {
           await page.goto(i < 0 ? start : fresh[i], { waitUntil: 'domcontentloaded', timeout: left(30000) });
@@ -145,16 +145,23 @@ async function pickPages(start, max, browser) {
           await linksGrow();
           if (i < 0 && await dismiss(page, left(3000))) await linksGrow(); // an age gate or consent banner can hide the nav too
           const base = page.url();
-          if (i < 0 && !known) { origin = new URL(base).origin; lang = localeOf(new URL(base).pathname.split('/')[1]); known = true; }
+          // a client-side redirect (/ -> /en, or to www) decides the language when the server HTML gave nothing to go on
+          if (i < 0 && (!known || types.size === 1)) {
+            const now = localeOf(new URL(base).pathname.split('/')[1]);
+            if (now !== lang) spare.length = 0;
+            origin = new URL(base).origin; lang = now; known = true;
+          }
           take(await page.evaluate(() => {
             const hrefs = (sel) => [...document.querySelectorAll(sel)].map((a) => a.getAttribute('href')).filter((h) => h && !/^(#|javascript:|mailto:|tel:)/i.test(h));
             return [...hrefs('header a[href], nav a[href]'), ...hrefs('a[href]')];
           }), base);
+          // nothing new on the start page: open the pages the server HTML found, whose items may be drawn by JS (/work -> /work/x)
+          if (i < 0 && !fresh.length) fresh.push(...[...types.values()].slice(1));
         } catch {}
       }
     } finally { await ctx.close().catch(() => {}); }
-    useSpare();
   }
+  useSpare();
   console.error(`picked ${types.size - 1} page types besides home: ${pickedBy === 'html' ? 'server HTML' : `server HTML ${htmlTypes}, rendered DOM ${types.size - 1 - htmlTypes} more`}`);
   const [home, ...rest] = [...types];
   return [{ name: 'home', url: home[1], pickedBy }, ...[['404', new URL(`/__shoot-missing-page-${Date.now()}`, origin).href], ...rest].map(([name, href]) => ({ name: name.replace(/[^a-z0-9-]/gi, '_'), url: href }))];
@@ -318,7 +325,11 @@ async function dismiss(page, patience = 0, before = null) {
       // a roll-over effect stacks the label twice ("ENTER WITH SOUND ENTER WITH SOUND")
       const label = (e.innerText || e.value || e.getAttribute('aria-label') || e.textContent || '').replace(/[’‘]/g, "'").replace(/\s+/g, ' ').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '').replace(/^(.+) \1$/i, '$1');
       if (!re.test(label) || !shown(e)) continue;
-      const a = e.matches('a[href]') ? e : e.shadowRoot?.querySelector('a[href]');
+      // "-18", "< 18" or "under 18" is the decline button of an age gate, even though "18" alone is an accept
+      if (/^\s*(?:[-–−<≤]|under\b|below\b|moins\b|menos\b|unter\b)/i.test(e.innerText || e.value || e.getAttribute('aria-label') || e.textContent || '')) continue;
+      if (ups(e).some((m) => m.matches?.(':disabled, [aria-disabled="true"]'))) continue;
+      // the link it sits in or holds (a <span> label inside an off-site <a> is that link)
+      const a = ups(e).find((m) => m.matches?.('a[href]')) || e.querySelector('a[href]') || e.shadowRoot?.querySelector('a[href]');
       if (a && (a.target === '_blank' || (!/^javascript:/i.test(a.getAttribute('href')) && new URL(a.href, location.href).origin !== location.origin))) continue;
       const ov = overlayOf(e);
       if (!ov || alpha(ov) < 0.05) continue;
@@ -706,7 +717,10 @@ async function shootPage(axeSource, url, out) {
     } catch (e) { (report.passFailed ||= {})[name] = e.message.split('\n')[0]; } finally {
       clearTimeout(timer);
       // a context that will not close means a wedged browser: end it, and the next pass relaunches it
-      if (await Promise.race([ctx?.close().then(() => true, () => true), new Promise((ok) => setTimeout(ok, 10000, false))]) === false) await browser.close().catch(() => {});
+      let wait;
+      const closed = await Promise.race([ctx?.close().then(() => true, () => true), new Promise((ok) => { wait = setTimeout(ok, 10000, false); })]);
+      clearTimeout(wait);
+      if (closed === false) await browser.close().catch(() => {});
     }
   };
 
@@ -854,7 +868,8 @@ async function shootPage(axeSource, url, out) {
         if (r) framed = true;
         if (r?.gone) { outcome = 'dismissed'; break; }
         if (r) missed++;
-        if (!(await covered(page).catch(() => cover))) { outcome = 'cleared'; break; }
+        const now = await covered(page).catch(() => cover);
+        if (!now || now === desktopCover) { outcome = 'cleared'; break; }
         await page.waitForTimeout(500);
       }
       report.phoneCoverWait = { seconds: +((Date.now() - from) / 1000).toFixed(1), outcome, missed };
@@ -949,10 +964,13 @@ if (crawl) {
   const budgetMs = parseFloat(opt('budget', '600')) * 1000;
   const targets = await pickPages(url, parseInt(opt('max', '8'), 10), browser);
   const summary = [];
-  const writeSummary = () => fs.writeFileSync(path.join(outRoot, 'summary.json'), JSON.stringify(summary, null, 2)); // after every page: a cut-off run keeps what it finished
+  const summaryFile = path.join(outRoot, 'summary.json');
+  // after every page, so a cut-off run keeps what it finished; written whole and renamed, so a kill mid-write can't truncate it
+  const writeSummary = () => { fs.writeFileSync(`${summaryFile}.tmp`, JSON.stringify(summary, null, 2)); fs.renameSync(`${summaryFile}.tmp`, summaryFile); };
   fs.mkdirSync(outRoot, { recursive: true });
+  fs.rmSync(summaryFile, { force: true }); // a previous run's summary must not pass for this one
   for (const t of targets) {
-    if (t.name !== '404' && Date.now() - t0 >= budgetMs) {
+    if (t.name !== 'home' && t.name !== '404' && Date.now() - t0 >= budgetMs) {
       console.error(`skipping ${t.name}: time budget spent`);
       summary.push({ page: t.name, url: t.url, skipped: 'time budget', ...(t.pickedBy && { pickedBy: t.pickedBy }) });
       writeSummary();
