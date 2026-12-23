@@ -19,6 +19,11 @@ estimate.
 - The developer review looks for scores above 7 in six areas: **Semantics/SEO,
   Animations/Transitions, Accessibility, WPO (web performance), Responsive Design, and
   Markup/Meta-data.**
+- Jurors judge Usability by using the site on their own fast machine and phone, not with a
+  profiler. Recent Sites of the Day kept good Usability scores while failing axe, losing focus on
+  the first Tab or taking over 5 s to paint on a throttled phone. Those measured failures belong
+  in the developer areas and the fix list. In Usability they count only where a visitor would
+  feel them.
 
 ## What gets punished
 
@@ -56,11 +61,17 @@ evidence, no points.
 - 8: every frame composed; type used as image; rhythm varied on purpose; every detail designed (hover, focus, captions, footer, 404).
 - 9: inevitable. Nothing to add or remove, and a visual language you could recognize from a crop.
 
-**Usability (30%)**
-- 6: works, but the loader is long, nav is unclear on some page, mobile is squished, or FPS drops.
-- 7: fast, clear nav, mobile works, reduced motion is acceptable.
-- 8: instant orientation, mobile composed for the hand, transitions never block, accessibility basics complete, 60 fps, every primary hover target answers in the site's own motion, not a color swap alone (`h-*` pairs; `hover.noHoverChange` empty).
-- 9: all of 8, plus delightful feedback everywhere and zero friction on every device.
+**Usability (30%)**: the visit as a person on a good laptop and a recent phone lives it. Judge
+orientation, navigation, wayfinding, readability and feedback from the frames. Throttled-phone
+timings, axe results, keyboard stops, reduced motion and tap-target sizes score in the developer
+areas (Accessibility, WPO, Responsive). Here they cost points only when the frames show a visitor
+would hit them: a gate or loader that never clears, content that never appears, a menu that can't
+be opened, text that can't be read, a phone layout that breaks.
+- 5: a visitor gets stuck: the page never shows its content, navigation is broken or missing, or the phone layout is unusable.
+- 6: it works, but finding things takes effort: unclear navigation on some page, a long intro before anything readable, or a phone layout that is squished rather than broken.
+- 7: clear at a glance and easy to move around; the phone layout works; nothing in the frames would make a visitor wait or guess.
+- 8: instant orientation, navigation that is obvious and consistent, a phone layout composed for the hand, transitions that never block, and interactive elements that answer when pointed at (`h-*` pairs).
+- 9: all of 8, plus feedback that delights and a flow with no friction anywhere.
 
 **Creativity (20%)**
 - 6: known patterns, competently assembled.
