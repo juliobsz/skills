@@ -2,7 +2,7 @@
 
 Tooling that measures how far /jury's critic lands from real Awwwards juries, so the score card
 can turn the critic's strict score into a jury estimate. It is for maintainers and does not ship
-with the skill. Results go in `jury/references/calibration.md`.
+with the skill. Results go in the ADR.
 
 The calibration targets one critic setup: **GPT 6.3 Astra at medium reasoning effort** (Opus 5.5, then Gemini Neon, at
 medium effort until 2026-12-21, see the ADR). A different model or

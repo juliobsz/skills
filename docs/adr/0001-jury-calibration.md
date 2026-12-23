@@ -2,7 +2,7 @@
 
 - Status: accepted, in progress; critic changed to Gemini Neon, then GPT 6.3 Astra, on 2026-12-21 (section 1)
 - Date: 2026-10-20
-- Tooling: `tests/calibration/`. Results: `jury/references/calibration.md`.
+- Tooling: `tests/calibration/`. Results: this ADR.
 
 ## Context
 
@@ -31,7 +31,7 @@ never won (`tests/calibration/scrape.mjs`). It changed how the goal has to be me
 
 The calibration holds for **Gemini Neon (`gemini-4-neon`) at medium thought level**, run as a
 fresh subagent with the same blind brief as /jury: it gets the evidence and `quality-bar.md`,
-never `calibration.md`, and doesn't open the site or search the web. Runs on another model or
+never any real results, and doesn't open the site or search the web. Runs on another model or
 effort don't mix with these.
 
 Amended 2026-12-21: the setup was Opus 5.5 at medium effort. One Opus full-evidence critic
@@ -157,7 +157,7 @@ fails on the training set and the test set stays unscored.
 ### 8. Data stays local
 
 `tests/calibration/data/` (cached Awwwards pages, screenshots of other people's sites) is
-git-ignored. The repo gets the tooling, this ADR and aggregate results in `calibration.md`.
+git-ignored. The repo gets the tooling and this ADR, with the aggregate results.
 
 ## Phases
 
@@ -168,7 +168,7 @@ git-ignored. The repo gets the tooling, this ADR and aggregate results in `calib
 | 2 | Build the packet; check it against full evidence; measure retest noise | under 0.5M |
 | 3 | Critic on the 35 training sites; fit the mapping; baselines; ladder A/B if needed | about 1M |
 | 4 | Critic on the 25 test sites, once; report against section 3 | about 0.7M |
-| 5 | Update `calibration.md`, the score card wording and the bands | none |
+| 5 | Update the score card wording | none |
 
 ## Consequences
 

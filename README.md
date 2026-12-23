@@ -247,11 +247,8 @@ You get `.jury/<host>/scorecard.md`, next to every screenshot and report behind 
 local project, it builds and scores the production output, never the dev server. Re-scoring
 after fixes uses a new critic, so it never anchors on the old numbers.
 
-**Checked against real juries.** A blind test on 60 recent Awwwards sites (Sites of the Day,
-Honorable Mentions and nominees) found that the critic's score rises with the award tier but
-doesn't predict it: the tiers overlap too much, and no formula turned the score into a jury
-estimate better than a fixed guess. So the card shows the critic's own strict scores and says
-they're uncalibrated, with no jury estimate or award band. The critic is hardest on what juries
+**Strict on purpose.** The card shows the critic's own scores on a strict scale and says
+they're not calibrated against real juries: no jury estimate, no award prediction. The critic is hardest on what juries
 rarely check (accessibility, SEO, performance on a throttled phone), which is why its fix list
 catches things a jury lets slide.
 
@@ -310,7 +307,6 @@ jury/
   SKILL.md            the review workflow: target, evidence, blind critic, score card
   references/
     quality-bar.md    scoring weights, rubric, critic brief
-    calibration.md    the critic against real juries, for the score card (never shown to the critic)
   scripts/            shoot, audit, browser, serve: no dependencies except Playwright (and axe-core)
 tests/
   nexttest/           Next.js app the generated references are copied from
